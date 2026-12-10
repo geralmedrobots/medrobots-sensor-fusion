@@ -28,6 +28,9 @@ class ReemanBridge(Node):
             self.get_parameter('request_timeout').value
         )
 
+        if not math.isfinite(self.timeout) or self.timeout <= 0.0:
+            raise ValueError('Invalid request timeout')
+
         self.base_url = f'http://{self.robot_ip}/reeman'
         self.stop_event = threading.Event()
         self.workers = []

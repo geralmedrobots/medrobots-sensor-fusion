@@ -543,11 +543,71 @@ class ReemanMapBridge(Node):
                     f'Map update failed: {exc}'
                 )
 
-            period = float(
-                self.get_parameter('map_period').value
-            )
+            try:
+                period = self.validate_period(
+                    self.get_parameter('map_period').value
+                )
+            except ValueError as exc:
+                self.get_logger().warning(
+                    f'{exc}; using 5.0 seconds',
+                    throttle_duration_sec=10.0,
+                )
+                period = 5.0
 
-            self.stop_event.wait(max(1.0, period))
+            self.stop_event.wait(period)
+
+    @staticmethod
+    def parse_laser2_points(data):
+        """Validate Laser2 coordinates independently."""
+        if not isinstance(data, dict):
+            raise ValueError('Invalid Laser2 payload')
+
+        coordinates = data.get('coordinates')
+
+        if not isinstance(coordinates, list):
+            raise ValueError('Invalid Laser2 coordinates')
+
+        points = []
+        float32_max = 3.4028234663852886e38
+
+        for point in coordinates:
+            if not isinstance(point, (list, tuple)):
+                continue
+
+            if len(point) < 2:
+                continue
+
+            try:
+                x = float(point[0])
+                y = float(point[1])
+            except (TypeError, ValueError, OverflowError):
+                continue
+
+            if not all(map(math.isfinite, (x, y))):
+                continue
+
+            if abs(x) > float32_max or abs(y) > float32_max:
+                continue
+
+            points.append((x, y, 0.0))
+
+        return points
+
+    @staticmethod
+    def validate_period(value):
+        """Validate the map polling period."""
+        if isinstance(value, bool):
+            raise ValueError('Invalid map period')
+
+        try:
+            period = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError('Invalid map period') from exc
+
+        if not math.isfinite(period) or period <= 0.0:
+            raise ValueError('Invalid map period')
+
+        return max(1.0, period)
 
     def laser2_worker(self):
 
@@ -566,27 +626,20 @@ class ReemanMapBridge(Node):
 
                     response.raise_for_status()
 
-                    data = response.json() or {}
-                    points = []
+                    points = self.parse_laser2_points(
+                        response.json()
+                    )
 
-                    for p in data.get('coordinates') or []:
-
-                        if len(p) < 2:
-                            continue
-
-                        x = float(p[0])
-                        y = float(p[1])
-
-                        if (
-                            math.isfinite(x)
-                            and math.isfinite(y)
-                        ):
-                            points.append((x, y, 0.0))
+                    if self.stop_event.is_set():
+                        break
 
                     if points:
                         msg = point_cloud2.create_cloud_xyz32(
                             self.header(), points
                         )
+
+                        if self.stop_event.is_set():
+                            break
 
                         self.laser2_pub.publish(msg)
 
