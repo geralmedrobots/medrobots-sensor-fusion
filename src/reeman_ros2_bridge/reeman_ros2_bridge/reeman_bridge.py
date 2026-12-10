@@ -5,20 +5,14 @@ import struct
 import threading
 import time
 
-import requests
+from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+from geometry_msgs.msg import PoseStamped
 import rclpy
-
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-
-from geometry_msgs.msg import PoseStamped
+import requests
 from sensor_msgs.msg import PointCloud2, PointField
-from std_msgs.msg import String, Header
-from diagnostic_msgs.msg import (
-    DiagnosticArray,
-    DiagnosticStatus,
-    KeyValue,
-)
+from std_msgs.msg import Header, String
 
 
 class ReemanBridge(Node):

@@ -22,6 +22,9 @@ setup(
 
     install_requires=['setuptools', 'requests'],
     zip_safe=True,
+    extras_require={
+        'test': ['pytest'],
+    },
 
     maintainer='MedRobots',
     maintainer_email='geral@medrobots.pt',

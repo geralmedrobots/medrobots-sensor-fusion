@@ -7,28 +7,25 @@ import json
 import math
 import threading
 
+from geometry_msgs.msg import Point, TransformStamped
+from geometry_msgs.msg import PoseStamped
+from nav_msgs.msg import MapMetaData, OccupancyGrid
 import numpy as np
-import requests
-
 from PIL import Image
-
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import (
-    QoSProfile,
-    ReliabilityPolicy,
     DurabilityPolicy,
     qos_profile_sensor_data,
+    QoSProfile,
+    ReliabilityPolicy,
 )
-
-from nav_msgs.msg import OccupancyGrid, MapMetaData
-from geometry_msgs.msg import PoseStamped
-from geometry_msgs.msg import TransformStamped, Point
+import requests
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
-from std_msgs.msg import String, Header
-from visualization_msgs.msg import Marker, MarkerArray
+from std_msgs.msg import Header, String
 from tf2_ros import TransformBroadcaster
+from visualization_msgs.msg import Marker, MarkerArray
 
 
 class ReemanMapBridge(Node):
@@ -241,7 +238,7 @@ class ReemanMapBridge(Node):
 
         if np.all(grid == -1):
             raise ValueError(
-                "Invalid map: all cells are unknown"
+                'Invalid map: all cells are unknown'
             )
 
         if self.get_parameter('flip_y').value:
