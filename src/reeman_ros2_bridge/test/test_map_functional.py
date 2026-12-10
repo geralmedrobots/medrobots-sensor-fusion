@@ -480,3 +480,125 @@ def test_invalid_pose_quaternion(bridge, quaternion):
     ReemanMapBridge.pose_callback(bridge, msg)
 
     bridge.tf_broadcaster.sendTransform.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    'invalid',
+    [
+        None,
+        123,
+        {},
+        {'pose': None},
+        {'pose': {}},
+        {'pose': {'x': 'invalid', 'y': 2, 'theta': 0}},
+        {'pose': {'x': 10**400, 'y': 2, 'theta': 0}},
+        {'pose': {'x': float('nan'), 'y': 2, 'theta': 0}},
+    ],
+)
+def test_malformed_waypoint_isolated(bridge, invalid):
+    """Preserve valid waypoints around a malformed item."""
+    valid = {
+        'name': 'Valid station',
+        'pose': {
+            'x': 1.0,
+            'y': 2.0,
+            'theta': 0.0,
+        },
+    }
+
+    bridge.publish_waypoints({
+        'waypoints': [invalid, valid],
+    })
+
+    bridge.waypoint_pub.publish.assert_called_once()
+
+    msg = bridge.waypoint_pub.publish.call_args.args[0]
+
+    assert len(msg.markers) == 3
+    assert msg.markers[0].action == Marker.DELETEALL
+    assert msg.markers[1].type == Marker.ARROW
+    assert msg.markers[2].text == 'Valid station'
+
+
+@pytest.mark.parametrize(
+    'invalid',
+    [
+        None,
+        123,
+        {},
+        {'pose': None},
+        {'pose': {}},
+        {'pose': {'point1': {'x': 1, 'y': 2}}},
+        {
+            'pose': {
+                'point1': {'x': 'invalid', 'y': 2},
+                'point2': {'x': 3, 'y': 4},
+            },
+        },
+        {
+            'pose': {
+                'point1': {'x': 10**400, 'y': 2},
+                'point2': {'x': 3, 'y': 4},
+            },
+        },
+        {
+            'pose': {
+                'point1': {'x': float('inf'), 'y': 2},
+                'point2': {'x': 3, 'y': 4},
+            },
+        },
+    ],
+)
+def test_malformed_wall_isolated(bridge, invalid):
+    """Preserve valid wall segments around malformed items."""
+    valid = {
+        'pose': {
+            'point1': {'x': 1.0, 'y': 2.0},
+            'point2': {'x': 3.0, 'y': 4.0},
+        },
+    }
+
+    bridge.publish_walls({
+        'waypoints': [invalid, valid],
+    })
+
+    bridge.wall_pub.publish.assert_called_once()
+
+    msg = bridge.wall_pub.publish.call_args.args[0]
+
+    assert len(msg.markers) == 2
+    assert msg.markers[0].action == Marker.DELETEALL
+    assert len(msg.markers[1].points) == 2
+
+    points = msg.markers[1].points
+
+    assert points[0].x == 1.0
+    assert points[0].y == 2.0
+    assert points[1].x == 3.0
+    assert points[1].y == 4.0
+
+
+@pytest.mark.parametrize(
+    'payload',
+    [
+        None,
+        [],
+        'invalid',
+        {'waypoints': 'invalid'},
+        {'waypoints': 123},
+        {'waypoints': {}},
+    ],
+)
+@pytest.mark.parametrize(
+    'method,publisher',
+    [
+        ('publish_waypoints', 'waypoint_pub'),
+        ('publish_walls', 'wall_pub'),
+    ],
+)
+def test_invalid_marker_payload(bridge, payload, method, publisher):
+    """Reject malformed containers without clearing valid markers."""
+    with pytest.raises(ValueError):
+        getattr(bridge, method)(payload)
+
+    getattr(bridge, publisher).publish.assert_not_called()

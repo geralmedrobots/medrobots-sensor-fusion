@@ -298,6 +298,17 @@ class ReemanMapBridge(Node):
 
     def publish_waypoints(self, payload):
 
+        if not isinstance(payload, dict):
+            raise ValueError('Invalid marker payload')
+
+        items = payload.get('waypoints')
+
+        if items is None:
+            items = []
+
+        if not isinstance(items, list):
+            raise ValueError('Invalid waypoint container')
+
         markers = MarkerArray()
 
         clear = Marker()
@@ -305,15 +316,17 @@ class ReemanMapBridge(Node):
         clear.action = Marker.DELETEALL
         markers.markers.append(clear)
 
-        for i, item in enumerate(
-            payload.get('waypoints') or []
-        ):
+        for i, item in enumerate(items):
 
-            pose = item['pose']
+            try:
+                pose = item['pose']
 
-            x = float(pose['x'])
-            y = float(pose['y'])
-            theta = float(pose['theta'])
+                x = float(pose['x'])
+                y = float(pose['y'])
+                theta = float(pose['theta'])
+
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
 
             if not all(
                 math.isfinite(v) for v in (x, y, theta)
@@ -380,6 +393,17 @@ class ReemanMapBridge(Node):
 
     def publish_walls(self, payload):
 
+        if not isinstance(payload, dict):
+            raise ValueError('Invalid marker payload')
+
+        items = payload.get('waypoints')
+
+        if items is None:
+            items = []
+
+        if not isinstance(items, list):
+            raise ValueError('Invalid waypoint container')
+
         markers = MarkerArray()
 
         clear = Marker()
@@ -403,16 +427,25 @@ class ReemanMapBridge(Node):
         marker.color.b = 0.1
         marker.color.a = 1.0
 
-        for wall in payload.get('waypoints') or []:
+        for wall in items:
 
-            pose = wall['pose']
+            try:
+                pose = wall['pose']
+            except (KeyError, TypeError):
+                continue
+
             segment = []
 
             for key in ('point1', 'point2'):
 
                 point = Point()
-                point.x = float(pose[key]['x'])
-                point.y = float(pose[key]['y'])
+
+                try:
+                    point.x = float(pose[key]['x'])
+                    point.y = float(pose[key]['y'])
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    break
+
                 point.z = 0.10
 
                 if not all(
