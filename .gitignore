@@ -56,3 +56,19 @@ hosts.yml
 # System
 .DS_Store
 Thumbs.db
+
+# Engineering V2 generated artifacts
+*.egg-info/
+.coverage
+coverage.xml
+htmlcov/
+*.bak_*
+*.backup
+*.o
+*.a
+*.so
+compile_commands.json
+CMakeCache.txt
+CMakeFiles/
+/scripts/voxel_benchmark/benchmark
+/scripts/voxel_benchmark/benchmark_workers_[0-9]*
