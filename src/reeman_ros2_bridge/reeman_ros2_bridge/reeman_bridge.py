@@ -184,14 +184,19 @@ class ReemanBridge(Node):
             try:
                 x = float(point[0])
                 y = float(point[1])
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 continue
 
             if not math.isfinite(x) or not math.isfinite(y):
                 continue
 
             # Z is a placeholder, not measured depth.
-            points.extend(struct.pack('<fff', x, y, 0.0))
+            try:
+                packed = struct.pack('<fff', x, y, 0.0)
+            except OverflowError:
+                continue
+
+            points.extend(packed)
 
         msg = PointCloud2()
 

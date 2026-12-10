@@ -139,11 +139,22 @@ class ReemanMapBridge(Node):
         values = [
             pose.position.x,
             pose.position.y,
+            pose.orientation.x,
+            pose.orientation.y,
             pose.orientation.z,
             pose.orientation.w,
         ]
 
         if not all(math.isfinite(v) for v in values):
+            return
+
+        q = pose.orientation
+
+        norm = math.hypot(q.x, q.y, q.z, q.w)
+
+        if not math.isclose(
+            norm, 1.0, rel_tol=0.0, abs_tol=1e-3
+        ):
             return
 
         transform = TransformStamped()
@@ -172,7 +183,11 @@ class ReemanMapBridge(Node):
         ox = float(payload['origin_x'])
         oy = float(payload['origin_y'])
 
-        if not 0 < width * height <= 20000000:
+        if (
+            width <= 0
+            or height <= 0
+            or width * height > 20000000
+        ):
             raise ValueError('Invalid map dimensions')
 
         if not math.isfinite(resolution) or resolution <= 0:
@@ -260,6 +275,9 @@ class ReemanMapBridge(Node):
         yaw = float(
             self.get_parameter('origin_yaw').value
         )
+
+        if not math.isfinite(yaw):
+            raise ValueError('Invalid map origin yaw')
 
         msg.info.origin.orientation.z = (
             math.sin(yaw / 2.0)

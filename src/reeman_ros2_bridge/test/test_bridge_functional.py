@@ -273,3 +273,28 @@ def test_diagnostics(bridge, stamp, latency, error, level):
     assert values['endpoint'] == 'pose'
     assert values['timestamp_source'] == 'host_reception'
     assert float(values['latency_ms']) == pytest.approx(latency)
+
+
+@pytest.mark.parametrize(
+    'point',
+    [
+        [1e100, 2.0],
+        [1.0, -1e100],
+        [10**400, 2.0],
+    ],
+)
+def test_cloud_float32_overflow(bridge, stamp, point):
+    """Preserve valid points when another point overflows."""
+    cloud = bridge.create_cloud(
+        [[1.0, 2.0], point, [-3.0, 4.0]],
+        stamp,
+    )
+
+    assert cloud.width == 2
+
+    assert list(
+        struct.iter_unpack('<fff', bytes(cloud.data))
+    ) == [
+        (1.0, 2.0, 0.0),
+        (-3.0, 4.0, 0.0),
+    ]

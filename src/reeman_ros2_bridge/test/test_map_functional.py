@@ -435,3 +435,48 @@ def test_unchanged_map_refresh(bridge):
     bridge.metadata_pub.publish.assert_not_called()
     bridge.map_id_pub.publish.assert_not_called()
     bridge.map_pub.publish.assert_called_once()
+
+
+def test_negative_map_dimensions(bridge):
+    """Reject two negative dimensions before PNG decoding."""
+    payload = make_payload()
+    payload['width'] = -3
+    payload['height'] = -2
+    payload['image_url'] = 'invalid'
+
+    with pytest.raises(ValueError, match='dimensions'):
+        bridge.decode_map(payload)
+
+
+@pytest.mark.parametrize(
+    'yaw', [float('nan'), float('inf'), -float('inf')]
+)
+def test_invalid_origin_yaw(bridge, yaw):
+    """Reject non-finite map origin orientations."""
+    bridge.parameters['origin_yaw'] = yaw
+
+    with pytest.raises(ValueError, match='yaw'):
+        bridge.decode_map(make_payload())
+
+
+@pytest.mark.parametrize(
+    'quaternion',
+    [
+        (0.0, 0.0, 0.0, 0.0),
+        (0.0, 0.0, 0.0, 2.0),
+        (float('nan'), 0.0, 0.0, 1.0),
+        (0.0, float('inf'), 0.0, 1.0),
+    ],
+)
+def test_invalid_pose_quaternion(bridge, quaternion):
+    """Reject invalid quaternion transforms."""
+    msg = PoseStamped()
+    msg.header = bridge.header()
+
+    q = msg.pose.orientation
+
+    q.x, q.y, q.z, q.w = quaternion
+
+    ReemanMapBridge.pose_callback(bridge, msg)
+
+    bridge.tf_broadcaster.sendTransform.assert_not_called()
