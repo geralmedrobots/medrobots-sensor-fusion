@@ -476,14 +476,25 @@ class ReemanMapBridge(Node):
                 'Active map changed during download'
             )
 
+        flip_y = self.get_parameter('flip_y').value
+        yaw = float(
+            self.get_parameter('origin_yaw').value
+        )
+
+        if not math.isfinite(yaw):
+            raise ValueError('Invalid map origin yaw')
+
         raw = json.dumps(
-            payload,
+            {
+                'map_id': map_id,
+                'payload': payload,
+                'flip_y': flip_y,
+                'origin_yaw': yaw,
+            },
             sort_keys=True,
         ).encode()
 
-        digest = hashlib.sha256(
-            map_id.encode() + raw
-        ).hexdigest()
+        digest = hashlib.sha256(raw).hexdigest()
 
         if digest != self.last_digest:
 
@@ -507,7 +518,7 @@ class ReemanMapBridge(Node):
                 f'{counts}'
             )
 
-        if self.cached_map is not None:
+        elif self.cached_map is not None:
             self.cached_map.header.stamp = (
                 self.get_clock().now().to_msg()
             )

@@ -602,3 +602,138 @@ def test_invalid_marker_payload(bridge, payload, method, publisher):
         getattr(bridge, method)(payload)
 
     getattr(bridge, publisher).publish.assert_not_called()
+
+
+def test_new_map_single_publication(bridge):
+    """Publish a new occupancy map exactly once."""
+    bridge.get_json.side_effect = [
+        {'name': 'map_a'},
+        make_payload(),
+        {'name': 'map_a'},
+        {'waypoints': []},
+        {'waypoints': []},
+    ]
+
+    ReemanMapBridge.refresh_map(bridge)
+
+    bridge.map_pub.publish.assert_called_once()
+    bridge.metadata_pub.publish.assert_called_once()
+    bridge.map_id_pub.publish.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    'parameter,value',
+    [
+        ('flip_y', False),
+        ('origin_yaw', math.pi / 2),
+        ('origin_yaw', -math.pi / 2),
+    ],
+)
+def test_map_cache_configuration(bridge, parameter, value):
+    """Invalidate the cache when map geometry settings change."""
+    responses = [
+        {'name': 'map_a'},
+        make_payload(),
+        {'name': 'map_a'},
+        {'waypoints': []},
+        {'waypoints': []},
+    ]
+
+    bridge.get_json.side_effect = responses
+
+    ReemanMapBridge.refresh_map(bridge)
+
+    old_digest = bridge.last_digest
+    old_map = bridge.cached_map
+
+    bridge.parameters[parameter] = value
+
+    bridge.map_pub.reset_mock()
+    bridge.metadata_pub.reset_mock()
+    bridge.map_id_pub.reset_mock()
+
+    bridge.get_json.side_effect = responses
+
+    ReemanMapBridge.refresh_map(bridge)
+
+    assert bridge.last_digest != old_digest
+    assert bridge.cached_map is not old_map
+
+    bridge.map_pub.publish.assert_called_once()
+    bridge.metadata_pub.publish.assert_called_once()
+
+    if parameter == 'flip_y':
+        assert list(bridge.cached_map.data) == [
+            -1, 0, 100, 0, 0, 100,
+        ]
+    else:
+        orientation = bridge.cached_map.info.origin.orientation
+
+        assert orientation.z == pytest.approx(
+            math.sin(value / 2.0)
+        )
+        assert orientation.w == pytest.approx(
+            math.cos(value / 2.0)
+        )
+
+
+def test_invalid_configuration_preserves_cache(bridge):
+    """Preserve the previous valid map on invalid configuration."""
+    responses = [
+        {'name': 'map_a'},
+        make_payload(),
+        {'name': 'map_a'},
+        {'waypoints': []},
+        {'waypoints': []},
+    ]
+
+    bridge.get_json.side_effect = responses
+
+    ReemanMapBridge.refresh_map(bridge)
+
+    old_digest = bridge.last_digest
+    old_map = bridge.cached_map
+
+    bridge.map_pub.reset_mock()
+
+    bridge.parameters['origin_yaw'] = float('nan')
+    bridge.get_json.side_effect = responses
+
+    with pytest.raises(ValueError, match='yaw'):
+        ReemanMapBridge.refresh_map(bridge)
+
+    assert bridge.cached_map is old_map
+    assert bridge.last_digest == old_digest
+
+    bridge.map_pub.publish.assert_not_called()
+
+
+def test_unchanged_map_reuses_object(bridge):
+    """Reuse the cached map when geometry and content match."""
+    responses = [
+        {'name': 'map_a'},
+        make_payload(),
+        {'name': 'map_a'},
+        {'waypoints': []},
+        {'waypoints': []},
+    ]
+
+    bridge.get_json.side_effect = responses
+
+    ReemanMapBridge.refresh_map(bridge)
+
+    cached = bridge.cached_map
+    digest = bridge.last_digest
+
+    bridge.map_pub.reset_mock()
+    bridge.metadata_pub.reset_mock()
+
+    bridge.get_json.side_effect = responses
+
+    ReemanMapBridge.refresh_map(bridge)
+
+    assert bridge.cached_map is cached
+    assert bridge.last_digest == digest
+
+    bridge.map_pub.publish.assert_called_once()
+    bridge.metadata_pub.publish.assert_not_called()
