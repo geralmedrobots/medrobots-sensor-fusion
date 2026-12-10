@@ -326,17 +326,30 @@ def test_stop_during_network_failure(bridge):
 
 
 def test_worker_shutdown():
-    """Verify that stop signals workers and joins them."""
+    """Verify bounded shutdown of cooperative workers."""
     workers = [Mock(), Mock(), Mock()]
+
+    for worker in workers:
+        worker.is_alive.return_value = False
 
     instance = SimpleNamespace(
         stop_event=threading.Event(),
         workers=workers,
+        get_logger=Mock(),
     )
 
-    ReemanBridge.stop(instance)
+    result = ReemanBridge.stop(instance)
 
+    assert result is True
     assert instance.stop_event.is_set()
 
     for worker in workers:
         worker.join.assert_called_once()
+
+        timeout = worker.join.call_args.kwargs['timeout']
+
+        assert 0.0 <= timeout <= 15.0
+
+        worker.is_alive.assert_called_once()
+
+    instance.get_logger().error.assert_not_called()

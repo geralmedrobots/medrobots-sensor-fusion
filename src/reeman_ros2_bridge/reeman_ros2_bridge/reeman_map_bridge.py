@@ -20,6 +20,7 @@ from rclpy.qos import (
     QoSProfile,
     ReliabilityPolicy,
 )
+from reeman_ros2_bridge.worker_lifecycle import stop_workers
 import requests
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
@@ -664,12 +665,20 @@ class ReemanMapBridge(Node):
 
     def close(self):
 
-        self.stop_event.set()
+        remaining = stop_workers(
+            self.stop_event, self.workers
+        )
 
-        for worker in self.workers:
-            worker.join()
+        if remaining:
+            self.get_logger().error(
+                'Worker shutdown deadline exceeded: '
+                + ', '.join(w.name for w in remaining)
+            )
+            return False
 
         self.session.close()
+
+        return True
 
 
 def main(args=None):
@@ -684,7 +693,9 @@ def main(args=None):
         pass
 
     finally:
-        node.close()
+        if not node.close():
+            raise SystemExit(1)
+
         node.destroy_node()
 
         if rclpy.ok():

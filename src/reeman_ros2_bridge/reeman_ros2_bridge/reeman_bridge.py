@@ -10,6 +10,7 @@ from geometry_msgs.msg import PoseStamped
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from reeman_ros2_bridge.worker_lifecycle import stop_workers
 import requests
 from sensor_msgs.msg import PointCloud2, PointField
 from std_msgs.msg import Header, String
@@ -314,10 +315,18 @@ class ReemanBridge(Node):
 
     def stop(self):
 
-        self.stop_event.set()
+        remaining = stop_workers(
+            self.stop_event, self.workers
+        )
 
-        for worker in self.workers:
-            worker.join()
+        if remaining:
+            self.get_logger().error(
+                'Worker shutdown deadline exceeded: '
+                + ', '.join(w.name for w in remaining)
+            )
+            return False
+
+        return True
 
 
 def main(args=None):
@@ -332,7 +341,9 @@ def main(args=None):
         pass
 
     finally:
-        node.stop()
+        if not node.stop():
+            raise SystemExit(1)
+
         node.destroy_node()
 
         if rclpy.ok():
