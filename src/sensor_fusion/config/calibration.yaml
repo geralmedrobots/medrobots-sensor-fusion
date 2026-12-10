@@ -1,0 +1,54 @@
+calibration_status: v4_5_angular_experimental
+units:
+  translation: meters
+  rotation: radians
+robot:
+  length: 0.5
+  width: 0.5
+  base_height: 0.31
+  platform_height: 0.86
+  total_height: 1.18
+  sensor_module_height: 0.32
+  sensor_module_width: 0.23
+parent_frame: reeman_base_link
+sensors:
+  ouster:
+    child_frame: os_sensor
+    x: 0.0
+    y: 0.0
+    z: 1.39
+    roll: -0.004955270400440874
+    pitch: -0.013853223847421518
+    yaw: 3.7318772646133343e-05
+  camera_1:
+    child_frame: camera_1_link
+    x: 0.105
+    y: 0.0
+    z: 1.22
+    roll: 0.0
+    pitch: 0.0
+    yaw: 0.0
+  camera_2:
+    child_frame: camera_2_link
+    x: -0.105
+    y: 0.0
+    z: 1.22
+    roll: 0.0
+    pitch: 0.0
+    yaw: 3.141592653589793
+physical_measurements:
+  ouster_base_height: 1.39
+  camera_1_center_height: 1.22
+  camera_2_center_height: 1.22
+  front_wall_distance: 1.38
+  rear_wall_distance: 1.98
+angular_correction_v4_5:
+- - 0.9997003860488647
+  - -1.7505518961936615e-05
+  - 0.0244772920746455
+- - -1.7505518961936615e-05
+  - 0.9999989772065254
+  - 0.001430132672146863
+- - -0.0244772920746455
+  - -0.001430132672146863
+  - 0.9996993632553901

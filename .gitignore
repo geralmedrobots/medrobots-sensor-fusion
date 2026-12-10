@@ -1,0 +1,58 @@
+
+# ROS 2 generated files
+/build/
+/install/
+/log/
+/logs/
+
+# Recordings and datasets
+/recordings/
+/calibration_data/
+/backups/
+*.mcap
+*.db3
+*.bag
+*.npz
+*.pcd
+*.ply
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.pytest_cache/
+
+# AI models
+/ai/models/
+*.engine
+*.onnx
+*.pt
+*.pth
+*.trt
+
+# Archives and temporary files
+*.zip
+*.tar
+*.tar.gz
+*.log
+*.tmp
+*.bak
+*.swp
+
+# Credentials
+.env
+.env.*
+*.pem
+*.key
+credentials.json
+secrets.yaml
+hosts.yml
+
+# IDE
+.vscode/
+.idea/
+
+# System
+.DS_Store
+Thumbs.db
