@@ -23,6 +23,7 @@
 #include <stdexcept>
 #include "pointcloud_fusion_cpp/fusion_validation.hpp"
 #include "pointcloud_fusion_cpp/fusion_statistics.hpp"
+#include "pointcloud_fusion_cpp/fusion_timestamp.hpp"
 
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -99,6 +100,8 @@ public:
             "/ouster/points", qos,
             [this](CloudMsg::ConstSharedPtr msg) {
                 ++received_[0];
+                if (!acceptTimestamp(msg, 0))
+                    return;
                 if (lidar_queue_.size() >= 4) {
                     lidar_queue_.pop_front();
                     ++sync_rejected_;
@@ -112,6 +115,8 @@ public:
             "/camera_1/camera_1/depth/color/points", qos,
             [this](CloudMsg::ConstSharedPtr msg) {
                 ++received_[1];
+                if (!acceptTimestamp(msg, 1))
+                    return;
                 addCamera(camera1_queue_, msg);
             });
 
@@ -119,6 +124,8 @@ public:
             "/camera_2/camera_2/depth/color/points", qos,
             [this](CloudMsg::ConstSharedPtr msg) {
                 ++received_[2];
+                if (!acceptTimestamp(msg, 2))
+                    return;
                 addCamera(camera2_queue_, msg);
             });
 
@@ -168,6 +175,14 @@ public:
                     received_[0], received_[1], received_[2],
                     matched_, sync_rejected_,
                     fusion_replaced_.load());
+
+                RCLCPP_INFO(
+                    get_logger(),
+                    "V5 TIMESTAMP | Invalid LiDAR: %zu | "
+                    "Invalid Cam1: %zu | Invalid Cam2: %zu",
+                    invalid_timestamps_[0],
+                    invalid_timestamps_[1],
+                    invalid_timestamps_[2]);
 
                 try
                 {
@@ -248,8 +263,31 @@ private:
 
     static int64_t stampNs(const MsgPtr &msg)
     {
-        return rclcpp::Time(
-            msg->header.stamp).nanoseconds();
+        if (!msg)
+        {
+            throw std::invalid_argument(
+                "Null point cloud message");
+        }
+
+        return medrobots::fusion::timestamp_to_ns(
+            msg->header.stamp.sec,
+            msg->header.stamp.nanosec);
+    }
+
+    bool acceptTimestamp(
+        const MsgPtr &msg,
+        std::size_t sensor_index)
+    {
+        if (!msg ||
+            !medrobots::fusion::is_valid_timestamp(
+                msg->header.stamp.sec,
+                msg->header.stamp.nanosec))
+        {
+            ++invalid_timestamps_[sensor_index];
+            return false;
+        }
+
+        return true;
     }
 
     void addCamera(
@@ -470,6 +508,10 @@ private:
     std::array<size_t, 3> received_{};
     size_t matched_ = 0;
     size_t sync_rejected_ = 0;
+
+    // Accessed by subscription and diagnostics callbacks
+    // in the existing mutually exclusive callback group.
+    std::size_t invalid_timestamps_[3]{0, 0, 0};
 
     size_t quality_high_ = 0;
     size_t quality_medium_ = 0;

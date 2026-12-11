@@ -68,6 +68,23 @@ if(BUILD_TESTING)
             Threads::Threads
         )
     endif()
+
+    ament_add_gtest(
+        test_fusion_timestamp
+        test/test_fusion_timestamp.cpp
+    )
+
+    if(TARGET test_fusion_timestamp)
+        target_include_directories(
+            test_fusion_timestamp PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+        )
+
+        ament_target_dependencies(
+            test_fusion_timestamp
+            rclcpp
+        )
+    endif()
 endif()
 
 ament_package()
