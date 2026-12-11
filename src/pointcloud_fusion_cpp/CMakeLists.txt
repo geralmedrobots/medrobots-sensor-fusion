@@ -49,6 +49,25 @@ if(BUILD_TESTING)
         test_fusion_validation PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     )
+
+    ament_add_gtest(
+        test_fusion_statistics
+        test/test_fusion_statistics.cpp
+    )
+
+    if(TARGET test_fusion_statistics)
+        find_package(Threads REQUIRED)
+
+        target_include_directories(
+            test_fusion_statistics PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+        )
+
+        target_link_libraries(
+            test_fusion_statistics
+            Threads::Threads
+        )
+    endif()
 endif()
 
 ament_package()

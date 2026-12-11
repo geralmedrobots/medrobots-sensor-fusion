@@ -22,6 +22,7 @@
 #include <utility>
 #include <stdexcept>
 #include "pointcloud_fusion_cpp/fusion_validation.hpp"
+#include "pointcloud_fusion_cpp/fusion_statistics.hpp"
 
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -168,7 +169,17 @@ public:
                     matched_, sync_rejected_,
                     fusion_replaced_.load());
 
-                 reportTiming();
+                try
+                {
+                    reportTiming();
+                }
+                catch (const std::invalid_argument &e)
+                {
+                    RCLCPP_ERROR(
+                        get_logger(),
+                        "Invalid timing statistics: %s",
+                        e.what());
+                }
             });
 
         RCLCPP_INFO(get_logger(),
@@ -383,32 +394,6 @@ private:
         }
     }
 
-    static double percentile(
-        const std::deque<double> &values,
-        double q)
-    {
-        if (values.empty())
-            return 0.0;
-
-        std::vector<double> sorted(
-            values.begin(), values.end());
-
-        std::sort(sorted.begin(), sorted.end());
-
-        const double pos =
-            q * static_cast<double>(sorted.size() - 1);
-
-        const size_t lo =
-            static_cast<size_t>(std::floor(pos));
-
-        const size_t hi =
-            static_cast<size_t>(std::ceil(pos));
-
-        return sorted[lo] +
-            (sorted[hi] - sorted[lo]) *
-            (pos - static_cast<double>(lo));
-    }
-
     void reportTiming()
     {
         const size_t decided =
@@ -426,10 +411,10 @@ private:
             "P95: %.2f ms | P99: %.2f ms | "
             "Wait P95: %.2f ms",
             rate,
-            percentile(sync_spreads_, 0.50),
-            percentile(sync_spreads_, 0.95),
-            percentile(sync_spreads_, 0.99),
-            percentile(sync_waits_, 0.95));
+            medrobots::fusion::percentile(sync_spreads_, 0.50),
+            medrobots::fusion::percentile(sync_spreads_, 0.95),
+            medrobots::fusion::percentile(sync_spreads_, 0.99),
+            medrobots::fusion::percentile(sync_waits_, 0.95));
 
         RCLCPP_INFO(
             get_logger(),
