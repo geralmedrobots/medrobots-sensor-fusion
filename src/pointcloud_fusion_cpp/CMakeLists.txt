@@ -17,6 +17,7 @@ add_executable(fusion_node src/fusion_node.cpp)
 
 target_include_directories(fusion_node PRIVATE
     ${PCL_INCLUDE_DIRS}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 target_link_libraries(fusion_node
@@ -35,5 +36,19 @@ ament_target_dependencies(fusion_node
 install(TARGETS fusion_node
     DESTINATION lib/${PROJECT_NAME}
 )
+
+if(BUILD_TESTING)
+    find_package(ament_cmake_gtest REQUIRED)
+
+    ament_add_gtest(
+        test_fusion_validation
+        test/test_fusion_validation.cpp
+    )
+
+    target_include_directories(
+        test_fusion_validation PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+endif()
 
 ament_package()

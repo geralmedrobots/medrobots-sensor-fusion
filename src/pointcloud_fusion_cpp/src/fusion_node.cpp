@@ -21,6 +21,7 @@
 #include <atomic>
 #include <utility>
 #include <stdexcept>
+#include "pointcloud_fusion_cpp/fusion_validation.hpp"
 
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -68,14 +69,8 @@ public:
         camera_buffer_size_ = declare_parameter<int>(
             "camera_buffer_size", 24);
 
-        if (sync_wait_ms_ < 0 ||
-            sync_wait_ms_ > 100 ||
-            camera_buffer_size_ < 4 ||
-            camera_buffer_size_ > 64)
-        {
-            throw std::invalid_argument(
-                "Invalid synchronization configuration");
-        }
+        medrobots::fusion::validate_sync_config(
+            sync_wait_ms_, camera_buffer_size_);
 
         lidar_range_ = declare_parameter<double>(
             "lidar_max_range", 30.0);
@@ -83,12 +78,11 @@ public:
         camera_range_ = declare_parameter<double>(
             "camera_max_range", 5.0);
 
-        if (voxel_size_ <= 0.0 || max_sync_ <= 0.0 ||
-            lidar_range_ <= 0.25 || camera_range_ <= 0.25)
-        {
-            throw std::invalid_argument(
-                "Invalid fusion parameters");
-        }
+        medrobots::fusion::validate_fusion_config(
+            voxel_size_,
+            max_sync_,
+            lidar_range_,
+            camera_range_);
 
         tf_buffer_ = std::make_unique<tf2_ros::Buffer>(
             get_clock());
@@ -146,9 +140,8 @@ public:
         voxel_workers_ = declare_parameter<int>(
             "voxel_workers", 4);
 
-        if (voxel_workers_ < 1 || voxel_workers_ > 8)
-            throw std::invalid_argument(
-                "voxel_workers must be between 1 and 8");
+        medrobots::fusion::validate_voxel_workers(
+            voxel_workers_);
 
         stats_start_ = std::chrono::steady_clock::now();
 
